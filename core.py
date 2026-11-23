@@ -45,7 +45,25 @@ def build_index(records, key):
     Example: records with ids A, B, A  ->  ({"A": ..., "B": ...}, ["A"])
     Target: expected O(n) time.
     """
-    raise NotImplementedError("Part 1: build_index")
+    index = {}             # key value -> the FIRST record that had that key
+    duplicates = []        # key values seen more than once, in the order found
+    already_reported = set()   # keys already in `duplicates` (so each is listed once)
+
+    # One pass over the records: each dict/set lookup is O(1) on average,
+    # so the whole loop is O(n).
+    for record in records:
+        k = record[key]
+        if k not in index:
+            index[k] = record          # first time we see this key: store it
+        elif k not in already_reported:
+            # Key is already in the index, so this record is a repeat.
+            # Report the key only the first time we catch it being repeated,
+            # so A, A, A gives ["A"] and not ["A", "A"].
+            duplicates.append(k)
+            already_reported.add(k)
+        # (Later copies are ignored: the index keeps the first record.)
+
+    return index, duplicates
 
 
 # =====================================================================
