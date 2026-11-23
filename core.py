@@ -61,7 +61,36 @@ def merge_sort(items, key=lambda x: x):
               (when the keys are equal, take from the LEFT half -> stable)
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 2: merge_sort")
+    # Base case: a list with 0 or 1 items is already sorted.
+    # Return a COPY so the caller's original list is never changed.
+    if len(items) <= 1:
+        return list(items)
+
+    # Divide: split the list into a left half and a right half.
+    middle = len(items) // 2
+    left = merge_sort(items[:middle], key)    # sort the left half (recursion)
+    right = merge_sort(items[middle:], key)   # sort the right half (recursion)
+
+    # Combine (merge): both halves are sorted, so only their FRONT items
+    # need to be compared. i walks the left half, j walks the right half.
+    merged = []
+    i = 0
+    j = 0
+    while i < len(left) and j < len(right):
+        # "<=" (not "<") is what makes the sort STABLE: on a tie we take
+        # from the LEFT half, which held the item that came first originally.
+        if key(left[i]) <= key(right[j]):
+            merged.append(left[i])
+            i += 1
+        else:
+            merged.append(right[j])
+            j += 1
+
+    # One half ran out; the leftovers of the other half are already sorted
+    # and all >= what we've taken, so just append them.
+    merged.extend(left[i:])
+    merged.extend(right[j:])
+    return merged
 
 
 def lower_bound(sorted_items, target, key=lambda x: x):
@@ -73,7 +102,23 @@ def lower_bound(sorted_items, target, key=lambda x: x):
     Example: [1, 3, 3, 5, 9] with target 3 -> 1,  target 4 -> 3,  target 10 -> 5
     Target: O(log n).  Keep two pointers lo, hi and halve the range each step.
     """
-    raise NotImplementedError("Part 2: lower_bound")
+    # Search window is [lo, hi): lo is inclusive, hi is exclusive.
+    # The answer is always somewhere in lo..hi (hi = len means "none found").
+    lo = 0
+    hi = len(sorted_items)
+
+    while lo < hi:
+        mid = (lo + hi) // 2   # look at the middle of the window
+        if key(sorted_items[mid]) < target:
+            # Middle is too small, so the answer must be to its RIGHT.
+            lo = mid + 1
+        else:
+            # Middle is >= target: it MIGHT be the first one, so keep it
+            # in the window (hi = mid, not mid - 1) and look to the left.
+            hi = mid
+
+    # Window is empty (lo == hi): that index is the first item >= target.
+    return lo
 
 
 # =====================================================================
