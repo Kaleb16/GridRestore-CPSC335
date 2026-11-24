@@ -66,6 +66,7 @@ def build_index(records, key):
     return index, duplicates
 
 
+
 # =====================================================================
 # PART 2 - Merge sort and binary search                        (Week 4)
 # =====================================================================
@@ -120,23 +121,7 @@ def lower_bound(sorted_items, target, key=lambda x: x):
     Example: [1, 3, 3, 5, 9] with target 3 -> 1,  target 4 -> 3,  target 10 -> 5
     Target: O(log n).  Keep two pointers lo, hi and halve the range each step.
     """
-    # Search window is [lo, hi): lo is inclusive, hi is exclusive.
-    # The answer is always somewhere in lo..hi (hi = len means "none found").
-    lo = 0
-    hi = len(sorted_items)
-
-    while lo < hi:
-        mid = (lo + hi) // 2   # look at the middle of the window
-        if key(sorted_items[mid]) < target:
-            # Middle is too small, so the answer must be to its RIGHT.
-            lo = mid + 1
-        else:
-            # Middle is >= target: it MIGHT be the first one, so keep it
-            # in the window (hi = mid, not mid - 1) and look to the left.
-            hi = mid
-
-    # Window is empty (lo == hi): that index is the first item >= target.
-    return lo
+    raise NotImplementedError("Part 2: lower_bound")
 
 
 # =====================================================================
@@ -191,7 +176,26 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 4: greedy_select")
+    # Decorate so the ratio can be the sort key, and so equal ratios stay
+    # in the original order (merge_sort is stable).
+    decorated = [(-item["value"] / item["weight"], i, item)
+                 for i, item in enumerate(items)]
+
+    # Sort by the ratio alone: stability then preserves original order.
+    ordered = merge_sort(decorated, key=lambda d: d[0])
+
+    chosen_ids = []
+    total_value = 0
+    total_weight = 0
+    remaining = capacity
+    for _, _, item in ordered:
+        if item["weight"] <= remaining:
+            chosen_ids.append(item["id"])
+            total_value += item["value"]
+            total_weight += item["weight"]
+            remaining -= item["weight"]
+
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
@@ -209,8 +213,36 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    n = len(items)
+    # best[i][c] = best value using only the first i items with capacity c
+    best = [[0] * (capacity + 1) for _ in range(n + 1)]
 
+    for i in range(1, n + 1):
+        weight = items[i - 1]["weight"]
+        value = items[i - 1]["value"]
+        row = best[i]
+        prev = best[i - 1]
+        for c in range(capacity + 1):
+            take = row[c - 0]        # placeholder, replaced below
+            skip = prev[c]
+            if weight <= c:
+                take = prev[c - weight] + value
+                row[c] = take if take > skip else skip
+            else:
+                row[c] = skip
+
+    # Walk back from best[n][capacity] to see which items were taken.
+    taken = [False] * n
+    c = capacity
+    for i in range(n, 0, -1):
+        if best[i][c] != best[i - 1][c]:
+            taken[i - 1] = True
+            c -= items[i - 1]["weight"]
+
+    chosen_ids = [items[i]["id"] for i in range(n) if taken[i]]
+    total_value = best[n][capacity]
+    total_weight = sum(items[i]["weight"] for i in range(n) if taken[i])
+    return chosen_ids, total_value, total_weight
 
 # =====================================================================
 # PART 6 - Graphs                                           (Weeks 9-10)
