@@ -161,18 +161,81 @@ class MinHeap:
 
     def push(self, priority, item):
         """Add an item. Append at the end, then 'bubble up'. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.push")
+        # Each entry is (priority, counter, item). The counter goes up by 1
+        # on every push, so no two entries ever have the same counter.
+        entry = (priority, self._count, item)
+        self._count += 1
+        self._a.append(entry)              # put it in the next free slot (the end)
+        self._bubble_up(len(self._a) - 1)  # then fix the heap order upward
+
+    def _less(self, i, j):
+        """Helper: True if the entry at index i should come out BEFORE index j."""
+        # Compare priority first; on a tie, the smaller counter (pushed
+        # earlier) wins. We never compare the items themselves, because they
+        # might be dicts or other things Python cannot order.
+        pi, ci, _ = self._a[i]
+        pj, cj, _ = self._a[j]
+        if pi != pj:
+            return pi < pj
+        return ci < cj
+
+    def _bubble_up(self, i):
+        """Helper: move the entry at index i up until its parent is not larger."""
+        while i > 0:
+            parent = (i - 1) // 2
+            if self._less(i, parent):
+                # Child is more urgent than its parent: swap them and keep going.
+                self._a[i], self._a[parent] = self._a[parent], self._a[i]
+                i = parent
+            else:
+                break   # heap order holds, so we are done
+
+    def _bubble_down(self, i):
+        """Helper: move the entry at index i down until both children are not smaller."""
+        size = len(self._a)
+        while True:
+            left = 2 * i + 1
+            right = 2 * i + 2
+            smallest = i   # assume i is already in the right place
+
+            # Find which of (i, left child, right child) should be on top.
+            if left < size and self._less(left, smallest):
+                smallest = left
+            if right < size and self._less(right, smallest):
+                smallest = right
+
+            if smallest == i:
+                break   # i is smaller than both children, so we are done
+            self._a[i], self._a[smallest] = self._a[smallest], self._a[i]
+            i = smallest   # continue from where the entry moved to
 
     def peek(self):
         """Return (priority, item) with the smallest priority without removing it.
         Raise IndexError if the heap is empty. O(1)."""
-        raise NotImplementedError("Part 3: MinHeap.peek")
+        if not self._a:
+            raise IndexError("peek from an empty heap")
+        # The smallest entry is always at index 0 (the root).
+        priority, _, item = self._a[0]
+        return (priority, item)
 
     def pop(self):
         """Remove and return (priority, item) with the smallest priority.
         Move the last entry to the top, then 'bubble down'.
         Raise IndexError if the heap is empty. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.pop")
+        if not self._a:
+            raise IndexError("pop from an empty heap")
+
+        priority, _, item = self._a[0]   # the answer is the root
+
+        last = self._a.pop()             # remove the last entry from the array
+        if self._a:
+            # Heap still has entries: put the old last entry at the root
+            # (filling the hole), then push it down to its correct place.
+            self._a[0] = last
+            self._bubble_down(0)
+        # (If the heap is now empty, the root WAS the last entry; nothing to fix.)
+
+        return (priority, item)
 
 
 # =====================================================================
