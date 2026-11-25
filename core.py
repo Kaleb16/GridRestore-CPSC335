@@ -340,7 +340,44 @@ def kmp_search(text, pattern):
     2) scan the text once, never moving backwards in the text
     Target: O(n + m).  Do not use str.find, str.index, `in` on strings, or re.
     """
-    raise NotImplementedError("Part 7: kmp_search")
+    m = len(pattern)
+    if m == 0:
+        return []   # an empty pattern matches nothing, per the spec
+
+    # ---- Step 1: build the failure table ----------------------------
+    # fail[i] = length of the longest proper prefix of pattern[:i+1] that is
+    # ALSO a suffix of it. Example: "abab" -> [0, 0, 1, 2].
+    # It tells us how much of the pattern we can keep after a mismatch.
+    fail = [0] * m
+    k = 0   # length of the current matched prefix (also the next index to compare)
+    for i in range(1, m):
+        # Mismatch: fall back to the next-shorter prefix that is also a
+        # suffix, and retry. k only moves backward via the table.
+        while k > 0 and pattern[i] != pattern[k]:
+            k = fail[k - 1]
+        if pattern[i] == pattern[k]:
+            k += 1          # the prefix we are tracking grew by one
+        fail[i] = k
+
+    # ---- Step 2: scan the text once ---------------------------------
+    matches = []
+    k = 0   # how many pattern characters are currently matched
+    for i in range(len(text)):   # i never moves backward in the text
+        # Mismatch: instead of restarting, reuse what we already matched
+        # by falling back to the longest prefix that can still be valid.
+        while k > 0 and text[i] != pattern[k]:
+            k = fail[k - 1]
+        if text[i] == pattern[k]:
+            k += 1          # one more pattern character matched
+
+        if k == m:
+            # The whole pattern matched and ends at text index i.
+            matches.append(i - m + 1)
+            # Fall back (do NOT reset to 0) so overlapping matches are found,
+            # e.g. "aa" in "aaaa" -> 0, 1, 2.
+            k = fail[k - 1]
+
+    return matches
 
 
 # =====================================================================
