@@ -254,7 +254,25 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 4: greedy_select")
+    # Decorate each item so merge_sort can key on the value/weight ratio alone.
+    # merge_sort is stable, so items with equal ratios keep their original order.
+    decorated = [(-item["value"] / item["weight"], item) for item in items]
+    ordered = merge_sort(decorated, key=lambda pair: pair[0])
+
+    chosen_ids = []
+    total_value = 0
+    total_weight = 0
+    remaining = capacity          # capacity still free
+
+    for _, item in ordered:
+        if item["weight"] <= remaining:
+            # It still fits: take it and shrink what is left.
+            chosen_ids.append(item["id"])
+            total_value += item["value"]
+            total_weight += item["weight"]
+            remaining -= item["weight"]
+
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
@@ -272,7 +290,40 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    n = len(items)
+    # best[i][c] = best value using only the first i items with capacity c.
+    # Row 0 is all zeros: no items means no value at any capacity.
+    best = [[0] * (capacity + 1) for _ in range(n + 1)]
+
+    for i in range(1, n + 1):
+        weight = items[i - 1]["weight"]
+        value = items[i - 1]["value"]
+        row = best[i]
+        above = best[i - 1]           # the row for "items 0..i-2"
+        for c in range(capacity + 1):
+            skip = above[c]           # leave item i out
+            if weight <= c:
+                take = above[c - weight] + value   # add item i, pay its weight
+                # Keep whichever is better. `>` (not `>=`) means a tie prefers
+                # the skip, which keeps the final walk-back unambiguous.
+                row[c] = take if take > skip else skip
+            else:
+                row[c] = skip         # item i does not fit at all
+
+    # Walk back from best[n][capacity]: the answer changed between row i and
+    # row i-1 exactly when item i was taken.
+    taken = [False] * n
+    c = capacity
+    for i in range(n, 0, -1):
+        if best[i][c] != best[i - 1][c]:
+            taken[i - 1] = True
+            c -= items[i - 1]["weight"]   # item i used up its weight
+
+    # Report in the order of the items list, not the walk-back order.
+    chosen_ids = [items[i]["id"] for i in range(n) if taken[i]]
+    total_value = best[n][capacity]
+    total_weight = sum(items[i]["weight"] for i in range(n) if taken[i])
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
@@ -288,7 +339,30 @@ def bfs_reachable(graph, start, blocked_edge=None):
     Return a dict  node -> number of hops from start  for every reachable node
     (start itself has 0). Use collections.deque as the queue. Target: O(V + E).
     """
-    raise NotImplementedError("Part 6: bfs_reachable")
+    # Pull the blocked edge apart once, outside the loop.
+    if blocked_edge is None:
+        blocked_u = blocked_v = None
+    else:
+        blocked_u, blocked_v = blocked_edge
+
+    hops = {start: 0}                 # also serves as the "visited" set
+    queue = deque([start])
+
+    while queue:
+        node = queue.popleft()        # FIFO -> breadth first
+        for neighbor, _weight in graph.get(node, []):
+            # The graph is undirected, so every edge is stored twice; refuse
+            # the blocked edge in BOTH directions.
+            if blocked_u is not None and (
+                (node == blocked_u and neighbor == blocked_v)
+                or (node == blocked_v and neighbor == blocked_u)
+            ):
+                continue
+            if neighbor not in hops:  # first time we reach it -> shortest hops
+                hops[neighbor] = hops[node] + 1
+                queue.append(neighbor)
+
+    return hops
 
 
 def dijkstra(graph, start):
@@ -299,7 +373,32 @@ def dijkstra(graph, start):
       prev[node] : the node just before it on that path (prev[start] = None)
     Only reachable nodes appear in dist and prev. Target: O((V + E) log V).
     """
-    raise NotImplementedError("Part 6: dijkstra")
+    dist = {start: 0}                 # best known distance so far
+    prev = {start: None}              # where we came from on that best path
+    settled = set()                   # nodes whose distance is now final
+
+    heap = MinHeap()                  # priority = distance, item = node
+    heap.push(0, start)
+
+    while len(heap) > 0:
+        d, node = heap.pop()
+        if node in settled:
+            # A shorter route was found after this entry was pushed, so this
+            # is a stale copy. Skip it.
+            continue
+        settled.add(node)
+        dist[node] = d                # popped smallest = final (weights >= 0)
+
+        for neighbor, weight in graph.get(node, []):
+            if neighbor in settled:
+                continue              # already final, cannot be improved
+            new_dist = d + weight
+            if neighbor not in dist or new_dist < dist[neighbor]:
+                dist[neighbor] = new_dist    # found a better route
+                prev[neighbor] = node
+                heap.push(new_dist, neighbor)
+
+    return dist, prev
 
 
 def path_to(prev, target):
@@ -324,7 +423,49 @@ def mst_kruskal(nodes, edges):
     in different components. Return (tree_edges, total_cost), tree_edges as
     (u, v, cost) in the order added. Target: O(E log E).
     """
-    raise NotImplementedError("Part 6: mst_kruskal")
+    # Sort the edges cheapest first, using OUR merge_sort (the rules forbid
+    # sorted()). Each edge is decorated with its cost so the key is simple.
+    decorated = [(edge[2], edge) for edge in edges]
+    ordered = merge_sort(decorated, key=lambda pair: pair[0])
+
+    # Union-find: parent[n] is n's parent, and a root is its own parent.
+    # Every node starts alone in its own component.
+    parent = {node: node for node in nodes}
+    rank = {node: 0 for node in nodes}
+
+    def find(node):
+        """Root of node's component, flattening the path as we go."""
+        root = node
+        while parent[root] != root:
+            root = parent[root]
+        # Path compression: point every node we walked through straight at
+        # the root, so later lookups are nearly O(1).
+        while parent[node] != root:
+            parent[node], node = root, parent[node]
+        return root
+
+    tree_edges = []
+    total_cost = 0
+
+    for _cost, (u, v, cost) in ordered:
+        root_u = find(u)
+        root_v = find(v)
+        if root_u == root_v:
+            continue                  # same component -> edge would make a cycle
+
+        # Union by rank: hang the shallower tree under the deeper one.
+        if rank[root_u] < rank[root_v]:
+            root_u, root_v = root_v, root_u
+        parent[root_v] = root_u
+        if rank[root_u] == rank[root_v]:
+            rank[root_u] += 1
+
+        tree_edges.append((u, v, cost))
+        total_cost += cost
+
+    # A disconnected graph gives a spanning forest: fewer than len(nodes)-1
+    # edges, and that is the correct answer.
+    return tree_edges, total_cost
 
 
 # =====================================================================
