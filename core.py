@@ -538,7 +538,24 @@ def tour_brute_force(start, stops, dist):
     (do not repeat start at the end). If stops is empty return ([start], 0).
     Target: O(n!) - only for about 9 stops or fewer.
     """
-    raise NotImplementedError("Part 8: tour_brute_force")
+    # No stops: the tour is just staying at the start, which costs nothing.
+    if len(stops) == 0:
+        return [start], 0
+
+    best_order = None
+    best_cost = None
+
+    # permutations(stops) yields every possible visiting order of the stops
+    # (n! of them). We prepend start to each one and price the whole round trip.
+    for perm in permutations(stops):
+        order = [start] + list(perm)
+        cost = tour_cost(order, dist)   # start -> ... -> last -> back to start
+        # Strict "<" keeps the FIRST best tour found if there is a tie.
+        if best_cost is None or cost < best_cost:
+            best_cost = cost
+            best_order = order
+
+    return best_order, best_cost
 
 
 def tour_heuristic(start, stops, dist):
@@ -550,7 +567,44 @@ def tour_heuristic(start, stops, dist):
        reversal helps
     Return (order, cost) in the same format as tour_brute_force.
     """
-    raise NotImplementedError("Part 8: tour_heuristic")
+    if len(stops) == 0:
+        return [start], 0
+
+    # ---- Step 1: nearest neighbor ------------------------------------
+    # From the current place, always travel to the closest unvisited stop.
+    order = [start]
+    unvisited = list(stops)
+    current = start
+    while unvisited:
+        nearest = unvisited[0]
+        for stop in unvisited:
+            # Strict "<" -> on a tie the earlier stop in the list wins.
+            if dist[current][stop] < dist[current][nearest]:
+                nearest = stop
+        order.append(nearest)
+        unvisited.remove(nearest)   # list.remove is allowed (it is not a string search)
+        current = nearest
+
+    best_cost = tour_cost(order, dist)
+
+    # ---- Step 2: 2-opt improvement -----------------------------------
+    # Try reversing every segment order[i..j]. i starts at 1 so that start
+    # (index 0) always stays first. Keep a reversal only if the tour gets
+    # strictly shorter, and repeat until a full pass finds no improvement.
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, len(order) - 1):
+            for j in range(i + 1, len(order)):
+                # Same tour, but with the segment i..j flipped around.
+                candidate = order[:i] + order[i:j + 1][::-1] + order[j + 1:]
+                cost = tour_cost(candidate, dist)
+                if cost < best_cost:
+                    order = candidate
+                    best_cost = cost
+                    improved = True   # something changed, so scan again
+
+    return order, best_cost
 
 
 # =====================================================================
